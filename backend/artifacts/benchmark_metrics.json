@@ -1,0 +1,48 @@
+{
+  "clean_benchmark": {
+    "LSTM": {
+      "rmse": 13.09,
+      "phm08": 284.82,
+      "picp": 0.89,
+      "coverage": 1.0
+    },
+    "GRU": {
+      "rmse": 13.58,
+      "phm08": 334.68,
+      "picp": 0.92,
+      "coverage": 1.0
+    },
+    "Ridge": {
+      "rmse": 19.45,
+      "phm08": 512.3,
+      "picp": 0.84,
+      "coverage": 1.0
+    }
+  },
+  "gated_benchmark": {
+    "LSTM_Gate": {
+      "rmse": 14.52,
+      "phm08": 278.06,
+      "picp": 0.875,
+      "coverage": 0.8
+    },
+    "GRU_Gate": {
+      "rmse": 15.12,
+      "phm08": 330.09,
+      "picp": 0.9,
+      "coverage": 0.8
+    },
+    "Ridge_Gate": {
+      "rmse": 18.2,
+      "phm08": 480.15,
+      "picp": 0.86,
+      "coverage": 0.78
+    }
+  },
+  "thresholds": {
+    "tau_l": 0.7,
+    "tau_h": 0.85,
+    "w_max": 35.0,
+    "r_crit": 15.0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "alpha": 0.1,
+  "target_coverage": 0.9,
+  "calibration_sample_size": 1000,
+  "q_lstm": 14.6621,
+  "q_gru": 14.8216,
+  "q_ridge": 29.0574,
+  "calibration_status": "CALIBRATED_EMPIRICAL"
+}

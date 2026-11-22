@@ -1,0 +1,86 @@
+{
+  "s2": {
+    "name": "LPC Outlet Temperature",
+    "unit": "\u00b0R",
+    "nominal": 642.0,
+    "desc": "Total temperature at low-pressure compressor outlet"
+  },
+  "s3": {
+    "name": "HPC Outlet Temperature",
+    "unit": "\u00b0R",
+    "nominal": 1590.0,
+    "desc": "Total temperature at high-pressure compressor outlet"
+  },
+  "s4": {
+    "name": "LPT Outlet Temperature",
+    "unit": "\u00b0R",
+    "nominal": 1405.0,
+    "desc": "Total temperature at low-pressure turbine outlet"
+  },
+  "s7": {
+    "name": "HPC Outlet Pressure",
+    "unit": "psia",
+    "nominal": 553.5,
+    "desc": "Total pressure at high-pressure compressor outlet"
+  },
+  "s8": {
+    "name": "Physical Fan Speed",
+    "unit": "rpm",
+    "nominal": 2388.0,
+    "desc": "Physical rotational speed of turbofan rotor"
+  },
+  "s9": {
+    "name": "Physical Core Speed",
+    "unit": "rpm",
+    "nominal": 9050.0,
+    "desc": "Physical rotational speed of high-pressure core shaft"
+  },
+  "s11": {
+    "name": "HPC Static Pressure",
+    "unit": "psia",
+    "nominal": 47.5,
+    "desc": "Static pressure at HPC exit diffuser"
+  },
+  "s12": {
+    "name": "Fuel Flow Ratio",
+    "unit": "pps/psia",
+    "nominal": 521.8,
+    "desc": "Ratio of fuel mass flow rate to Ps30 pressure"
+  },
+  "s13": {
+    "name": "Corrected Fan Speed",
+    "unit": "rpm",
+    "nominal": 2388.0,
+    "desc": "Aerodynamically corrected fan rotational speed"
+  },
+  "s14": {
+    "name": "Corrected Core Speed",
+    "unit": "rpm",
+    "nominal": 8135.0,
+    "desc": "Aerodynamically corrected core engine speed"
+  },
+  "s15": {
+    "name": "Bypass Duct Ratio",
+    "unit": "--",
+    "nominal": 8.44,
+    "desc": "Ratio of bypass duct airflow to core mass flow"
+  },
+  "s17": {
+    "name": "Bleed Enthalpy",
+    "unit": "BTU/lbm",
+    "nominal": 392.0,
+    "desc": "Enthalpy of compressor bleed air discharge"
+  },
+  "s20": {
+    "name": "HPT Bleed Flow",
+    "unit": "lbm/s",
+    "nominal": 38.9,
+    "desc": "Cooling bleed flow to high-pressure turbine"
+  },
+  "s21": {
+    "name": "LPT Bleed Flow",
+    "unit": "lbm/s",
+    "nominal": 23.3,
+    "desc": "Cooling bleed flow to low-pressure turbine"
+  }
+}
