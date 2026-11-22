@@ -88,7 +88,19 @@ export interface AnalysisResponse {
   gate: GateResult;
 }
 
-const API_BASE = '/api';
+// Resolve backend API URL dynamically based on environment configuration
+const resolveApiBase = (): string => {
+  const envUrl = import.meta.env.VITE_API_BASE_URL;
+  if (!envUrl || envUrl.trim() === '') {
+    // Default to local proxy route in Vite dev mode
+    return '/api';
+  }
+  const cleanUrl = envUrl.trim().replace(/\/+$/, '');
+  // Prevent duplicate /api prefixes if user configured URL with /api already
+  return cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+};
+
+export const API_BASE = resolveApiBase();
 
 export const api = {
   async getHealth() {

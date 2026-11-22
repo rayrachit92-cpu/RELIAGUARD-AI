@@ -33,13 +33,41 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS Middleware for React frontend
+# Determine allowed origins from environment variable CORS_ORIGINS
+def get_allowed_origins() -> list:
+    # Always include standard local frontend development origins
+    default_origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+    
+    cors_env = os.getenv("CORS_ORIGINS", "").strip()
+    origins = list(default_origins)
+    
+    if cors_env:
+        # Comma-separated parsing with whitespace trimming and trailing slash removal
+        for origin in cors_env.split(","):
+            cleaned = origin.strip().rstrip("/")
+            if cleaned and cleaned != "*" and cleaned not in origins:
+                origins.append(cleaned)
+                
+    return origins
+
+allowed_origins = get_allowed_origins()
+print(f"[CORS] Configured allowed origins: {allowed_origins}")
+
+# CORS Middleware for React frontend (Vercel & Localhost)
+# Never combine allow_credentials=True with wildcard allow_origins=["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=600,
 )
 
 app.include_router(endpoints.router, prefix="/api")

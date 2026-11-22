@@ -180,3 +180,28 @@ def test_performance_and_analytics():
         anal = anal_resp.json()
         assert "decision_distribution" in anal
         assert "risk_coverage_curve" in anal
+
+def test_cors_preflight_and_headers():
+    with TestClient(app) as tc:
+        # Preflight OPTIONS request from allowed local origin
+        headers = {
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type",
+        }
+        resp = tc.options("/api/predict/rul", headers=headers)
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == "http://localhost:5173"
+        assert resp.headers.get("access-control-allow-credentials") == "true"
+        assert "POST" in resp.headers.get("access-control-allow-methods", "")
+
+        # GET request with allowed origin header
+        get_resp = tc.get("/api/health", headers={"Origin": "http://127.0.0.1:5173"})
+        assert get_resp.status_code == 200
+        assert get_resp.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+        assert get_resp.headers.get("access-control-allow-credentials") == "true"
+
+        # Disallowed untrusted origin should not receive access-control-allow-origin
+        bad_resp = tc.get("/api/health", headers={"Origin": "https://malicious-site.com"})
+        assert bad_resp.status_code == 200
+        assert "access-control-allow-origin" not in bad_resp.headers

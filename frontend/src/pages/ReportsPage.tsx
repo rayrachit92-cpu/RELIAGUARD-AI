@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, Download, Clock, Database, CheckCircle2 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, API_BASE } from '../services/api';
 import { ProgressiveDisclosure } from '../components/ProgressiveDisclosure';
 
 export const ReportsPage: React.FC = () => {
@@ -19,7 +19,7 @@ export const ReportsPage: React.FC = () => {
   }, []);
 
   const handleDownloadCSV = () => {
-    window.open('/api/reports/export-csv', '_blank');
+    window.open(`${API_BASE}/reports/export-csv`, '_blank');
   };
 
   return (
