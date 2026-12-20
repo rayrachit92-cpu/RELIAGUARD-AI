@@ -1,196 +1,21 @@
 import React, { useState } from 'react';
-import { Activity, Sliders, Eye, EyeOff, Layers } from 'lucide-react';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts';
-import { EngineHistoryResponse } from '../services/api';
-import { ProgressiveDisclosure } from '../components/ProgressiveDisclosure';
-
-interface EngineMonitoringProps {
-  history: EngineHistoryResponse | null;
-  selectedEngine: number;
-}
-
-const PALETTE = [
-  '#00f2fe', '#38bdf8', '#818cf8', '#c084fc',
-  '#f472b6', '#fb7185', '#fbbf24', '#34d399',
-  '#4ade80', '#2dd4bf', '#22d3ee', '#60a5fa',
-  '#a78bfa', '#e879f9'
-];
-
-export const EngineMonitoring: React.FC<EngineMonitoringProps> = ({ history, selectedEngine }) => {
-  const [showScaled, setShowScaled] = useState(false);
-  const [activeSensors, setActiveSensors] = useState<string[]>(['s2', 's3', 's4', 's7']);
-  const [cycleRange, setCycleRange] = useState<[number, number]>([1, 100]);
-
-  const maxCycles = history?.total_cycles ?? 100;
-  const sensorKeys = Object.keys(history?.raw_sensors ?? {});
-
-  const toggleSensor = (key: string) => {
-    setActiveSensors((prev) =>
-      prev.includes(key) ? (prev.length > 1 ? prev.filter((k) => k !== key) : prev) : [...prev, key]
-    );
-  };
-
-  const chartData = (history?.cycles ?? []).map((cycle, i) => {
-    const pt: Record<string, number> = { cycle };
-    sensorKeys.forEach((k) => {
-      pt[k] = showScaled
-        ? history?.scaled_sensors[k]?.[i] ?? 0
-        : history?.raw_sensors[k]?.[i] ?? 0;
-    });
-    return pt;
-  });
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="p-4 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-mono font-bold text-slate-100 flex items-center gap-2">
-            ENGINE SENSOR TIME-SERIES MONITORING
-            <span className="text-xs px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-500/30">
-              UNIT #{selectedEngine}
-            </span>
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Inspection of all 14 selected informative turbofan sensors across total operating life ({maxCycles} cycles).
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowScaled(!showScaled)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium border flex items-center gap-1.5 transition-all ${
-              showScaled
-                ? 'bg-cyan-950/80 border-cyan-500/40 text-cyan-300 shadow-glow-cyan'
-                : 'bg-slate-800 border-slate-700 text-slate-300'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            {showScaled ? 'View Mode: Min-Max [0, 1]' : 'View Mode: Physical Engineering Units'}
-          </button>
-        </div>
-      </div>
-
-      {/* Sensor Toggle Buttons (All 14 Informative Sensors) */}
-      <div className="p-4 rounded-xl bg-aerospace-900/80 border border-slate-800/80">
-        <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">
-          SELECT SENSORS TO GRAPH ({activeSensors.length} ACTIVE):
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {sensorKeys.map((s, idx) => {
-            const isActive = activeSensors.includes(s);
-            const meta = history?.sensor_metadata[s];
-            return (
-              <button
-                key={s}
-                onClick={() => toggleSensor(s)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-all border flex items-center gap-1.5 ${
-                  isActive
-                    ? 'border-cyan-500/50 bg-cyan-950/50 text-slate-100 shadow-glow-cyan'
-                    : 'border-slate-800 bg-slate-900/40 text-slate-500 hover:text-slate-300'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: isActive ? PALETTE[idx % PALETTE.length] : '#475569' }}
-                />
-                <span className="font-bold">{s.toUpperCase()}</span>
-                <span className="text-[10px] text-slate-400 truncate max-w-[120px]">{meta?.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Multi-Sensor Trend Chart */}
-      <div className="p-5 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 shadow-panel backdrop-blur-md">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-mono font-semibold text-slate-200">
-              DEGRADATION TRAJECTORIES ACROSS CYCLES
-            </h2>
-            <span className="text-xs font-mono text-slate-400">
-              Ground-Truth RUL for this engine:{' '}
-              <span className="text-cyan-400 font-bold">{history?.ground_truth_rul ?? 'Unknown'} Cycles</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="h-80 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <XAxis dataKey="cycle" stroke="#64748b" fontSize={11} tickLine={false} />
-              <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={['auto', 'auto']} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#090f1d',
-                  borderColor: '#1e293b',
-                  borderRadius: '8px',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
-              {activeSensors.map((s, idx) => (
-                <Line
-                  key={s}
-                  type="monotone"
-                  dataKey={s}
-                  stroke={PALETTE[sensorKeys.indexOf(s) % PALETTE.length]}
-                  strokeWidth={2}
-                  dot={false}
-                  name={`${s.toUpperCase()} - ${history?.sensor_metadata[s]?.name || ''}`}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Sensor Data Cards (14 Sensors Grid) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        {sensorKeys.map((s) => {
-          const meta = history?.sensor_metadata[s];
-          const rawVals = history?.raw_sensors[s] ?? [];
-          const firstVal = rawVals.length > 0 ? rawVals[0] : 0;
-          const lastVal = rawVals.length > 0 ? rawVals[rawVals.length - 1] : 0;
-          const delta = lastVal - firstVal;
-          const pct = firstVal !== 0 ? (delta / firstVal) * 100 : 0;
-
-          return (
-            <div
-              key={s}
-              className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800/80 hover:border-cyan-500/30 transition-all text-xs font-mono"
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-bold text-cyan-400 text-sm">{s.toUpperCase()}</span>
-                <span className="text-[10px] text-slate-400">{meta?.unit}</span>
-              </div>
-              <div className="text-slate-300 font-sans font-medium mb-2 truncate" title={meta?.name}>
-                {meta?.name}
-              </div>
-              <div className="flex items-baseline justify-between pt-1 border-t border-slate-800">
-                <span className="text-slate-400 text-[11px]">Latest Value:</span>
-                <span className="text-slate-100 font-bold">{lastVal.toFixed(2)}</span>
-              </div>
-              <div className="flex items-baseline justify-between text-[11px] mt-0.5">
-                <span className="text-slate-400">Total Drift:</span>
-                <span className={pct > 0 ? 'text-amber-400' : 'text-cyan-400'}>
-                  {pct > 0 ? '+' : ''}
-                  {pct.toFixed(1)}%
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <ProgressiveDisclosure
-        title="Sensor Degradation Physics in FD001"
-        whatItMeans="NASA C-MAPSS simulates single-fault HPC (High Pressure Compressor) degradation at sea level. As compressor blade clearances widen and fouling accumulates, thermal and aerodynamic parameters show pronounced non-linear drifts over flight cycles."
-        whyCalculated="Monitoring individual sensor drift distinguishes gradual physical wear from sudden electrical or transducer sensor failures."
-        maintenanceImplication="Sensors like HPC outlet temperature (s3) and bleed enthalpy (s17) typically rise as compressor efficiency drops, providing clear precursors to maintenance."
-      />
-    </div>
-  );
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
+import { EngineHistoryResponse, IntegrityResult, SensorMetadataItem } from '../services/api';
+interface Props { history: EngineHistoryResponse | null; selectedEngine: number; integrity: IntegrityResult | null; sensorMetadata: Record<string, SensorMetadataItem>; }
+export const EngineMonitoring: React.FC<Props> = ({ history, selectedEngine, integrity, sensorMetadata }) => {
+ const [showTrend, setShowTrend] = useState(false);
+ const sensors = Object.keys(history?.raw_sensors ?? {});
+ const healthy = integrity?.healthy_sensor_count ?? 0;
+ const warning = integrity?.warning_sensor_count ?? 0;
+ const fault = integrity?.fault_sensor_count ?? 0;
+ const flaggedComponents = (integrity?.component_scores ? Object.values(integrity.component_scores).flatMap(c => Object.entries(c).filter(([, score]) => score < 0.85).map(([name]) => name)) : []);
+ const latest = (s: string) => history?.raw_sensors[s]?.at(-1);
+ return <div className="space-y-6"><header><p className="text-xs font-semibold uppercase tracking-[.18em] text-cyan-400">Operations / Diagnostics</p><h1 className="mt-2 text-3xl font-semibold text-white">Engine diagnostics</h1><p className="mt-2 text-sm text-slate-400">Sensor evidence for Engine {selectedEngine}, based on the current dataset window.</p></header>
+ {!integrity || !history ? <div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-8 text-center text-sm text-slate-400">Loading engine history and sensor integrity results…</div> : <>
+ <section className="grid gap-4 sm:grid-cols-4"><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><p className="text-xs uppercase text-slate-500">Overall sensor integrity</p><p className="mt-2 text-2xl font-semibold text-white">{integrity.overall_percentage.toFixed(1)}%</p><p className="mt-1 text-xs text-slate-400">{integrity.is_healthy ? 'Integrity release conditions pass' : 'One or more sensors need review'}</p></div><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><p className="text-xs uppercase text-slate-500">Healthy</p><p className="mt-2 text-2xl font-semibold text-emerald-300">{healthy}</p><p className="mt-1 text-xs text-slate-400">HEALTHY sensor status</p></div><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><p className="text-xs uppercase text-slate-500">Warning</p><p className="mt-2 text-2xl font-semibold text-amber-300">{warning}</p><p className="mt-1 text-xs text-slate-400">Monitoring recommended</p></div><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><p className="text-xs uppercase text-slate-500">Fault</p><p className="mt-2 text-2xl font-semibold text-rose-300">{fault}</p><p className="mt-1 text-xs text-slate-400">Critical data-quality issues</p></div></section>
+ {integrity.fault_flags.length > 0 && <section className="rounded-xl border border-amber-800/60 bg-amber-950/20 p-5"><h2 className="font-semibold text-amber-200">Integrity warnings</h2><ul className="mt-2 space-y-1 text-sm text-slate-300">{integrity.fault_flags.map((f,i)=><li key={i}>• {f}</li>)}</ul></section>}
+ <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0d1a2a]"><div className="border-b border-slate-800 px-5 py-4"><h2 className="font-semibold text-white">Sensor status</h2><p className="mt-1 text-xs text-slate-500">Per sensor integrity score and latest available reading.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-slate-500"><tr>{['Sensor','Parameter','Latest reading','Integrity','Status','Details'].map(x=><th key={x} className="px-5 py-3 font-medium">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-800">{sensors.map(s=>{const score=integrity.sensor_scores[s] ?? 0; const status=integrity.sensor_statuses[s] ?? 'FAULT'; const colors=status==='HEALTHY'?'bg-emerald-950 text-emerald-300':status==='WARNING'?'bg-amber-950 text-amber-300':'bg-rose-950 text-rose-300'; const parts=integrity.component_scores[s]; return <tr key={s} className="text-slate-300"><td className="px-5 py-3 font-medium text-white">{s.toUpperCase()}</td><td className="px-5 py-3">{sensorMetadata[s]?.name ?? history.sensor_metadata[s]?.name ?? '—'}</td><td className="px-5 py-3">{latest(s)?.toFixed(3) ?? '—'} {sensorMetadata[s]?.unit ?? ''}</td><td className="px-5 py-3">{(score*100).toFixed(1)}%</td><td className="px-5 py-3"><span className={`rounded-full px-2 py-1 text-xs ${colors}`}>{status}</span></td><td className="px-5 py-3"><details><summary className="cursor-pointer text-cyan-300">Expand</summary><p className="mt-2 text-xs text-slate-400">Missing {parts ? (parts.missing*100).toFixed(0):'—'}% · Noise {parts ? (parts.noise*100).toFixed(0):'—'}% · Cross consistency {parts ? (parts.cross_consistency*100).toFixed(0):'—'}% · Stuck-at {parts ? (parts.stuck_at*100).toFixed(0):'—'}% · Drift {parts ? (parts.drift*100).toFixed(0):'—'}%</p></details></td></tr>})}</tbody></table></div></section>
+ <section className="rounded-xl border border-slate-800 bg-[#0d1a2a]"><button onClick={()=>setShowTrend(!showTrend)} className="flex w-full items-center justify-between px-5 py-4 text-left"><span><span className="block font-semibold text-white">Historical telemetry</span><span className="mt-1 block text-xs text-slate-500">Optional trend view across {history.total_cycles} operating cycles</span></span><span className="text-sm text-cyan-300">{showTrend?'Hide':'Show'}</span></button>{showTrend&&<div className="h-72 border-t border-slate-800 p-4"><ResponsiveContainer width="100%" height="100%"><LineChart data={history.cycles.map((cycle,i)=>({cycle,value:history.raw_sensors[sensors[0]]?.[i]}))}><XAxis dataKey="cycle" stroke="#64748b"/><YAxis stroke="#64748b"/><Tooltip contentStyle={{background:'#0a1422',borderColor:'#334155'}}/><Line dataKey="value" stroke="#22d3ee" dot={false} name={`${sensors[0]?.toUpperCase()} reading`}/></LineChart></ResponsiveContainer></div>}</section>
+ <p className="text-xs text-slate-500">Component labels reflect the integrity service output. No missing data, noise, drift, or stuck-at warning is inferred unless returned by that service.</p>
+ </>}</div>;
 };

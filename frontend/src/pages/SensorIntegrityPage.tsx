@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, AlertTriangle, AlertCircle, CheckCircle2, Sliders, Filter } from 'lucide-react';
+import { AlertTriangle, Filter } from 'lucide-react';
 import { CircularGauge } from '../components/CircularGauge';
 import { ProgressiveDisclosure } from '../components/ProgressiveDisclosure';
 import { IntegrityResult, SensorMetadataItem } from '../services/api';
@@ -21,8 +21,8 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
 }) => {
   const [filterType, setFilterType] = useState<'all' | 'flagged' | 'nominal'>('all');
 
-  const overallScore = integrity?.overall_score ?? 0.942;
-  const overallPct = integrity?.overall_percentage ?? 94.2;
+  const overallScore = integrity?.overall_score ?? 0;
+  const overallPct = integrity?.overall_percentage ?? 0;
   const sensorScores = integrity?.sensor_scores ?? {};
   const componentScores = integrity?.component_scores ?? {};
   const faultFlags = integrity?.fault_flags ?? [];
@@ -30,9 +30,9 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
   const sensorKeys = Object.keys(sensorScores);
 
   const filteredSensors = sensorKeys.filter((s) => {
-    const score = sensorScores[s];
-    if (filterType === 'flagged') return score < 0.85;
-    if (filterType === 'nominal') return score >= 0.85;
+    const status = integrity?.sensor_statuses[s];
+    if (filterType === 'flagged') return status === 'WARNING' || status === 'FAULT';
+    if (filterType === 'nominal') return status === 'HEALTHY';
     return true;
   });
 
@@ -42,13 +42,13 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
       <div className="p-4 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-mono font-bold text-slate-100 flex items-center gap-2">
-            FOUR-FOLD SENSOR INTEGRITY VERIFICATION
+            FIVE-FACTOR SENSOR INTEGRITY VERIFICATION
             <span className="text-xs px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-500/30">
               UNIT #{selectedEngine}
             </span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Research-based multi-factor telemetry validation across 14 sensors in the 30-cycle observation window.
+            Research-based per-sensor telemetry checks across the selected channels in the current observation window.
           </p>
         </div>
 
@@ -75,27 +75,12 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
         </div>
 
         {/* 4 Research Checks Summary */}
-        <div className="md:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-            <span className="text-[10px] text-slate-400 uppercase block mb-1">Check 1: Missing Data</span>
-            <span className="text-xl font-bold text-slate-100">100%</span>
-            <span className="text-[11px] text-slate-400 block mt-1">Sample dropout penalty</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-            <span className="text-[10px] text-slate-400 uppercase block mb-1">Check 2: HF Noise</span>
-            <span className="text-xl font-bold text-cyan-400">97.8%</span>
-            <span className="text-[11px] text-slate-400 block mt-1">Jitter / SNR variance</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-            <span className="text-[10px] text-slate-400 uppercase block mb-1">Check 3: Cross Drift</span>
-            <span className="text-xl font-bold text-cyan-400">95.4%</span>
-            <span className="text-[11px] text-slate-400 block mt-1">Correlation divergence</span>
-          </div>
-          <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-            <span className="text-[10px] text-slate-400 uppercase block mb-1">Check 4: Stuck-At</span>
-            <span className="text-xl font-bold text-emerald-400">100%</span>
-            <span className="text-[11px] text-slate-400 block mt-1">Frozen constant ADC</span>
-          </div>
+        <div className="md:col-span-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {([['Missing data','missing'],['Noise','noise'],['Cross-sensor consistency','cross_consistency'],['Stuck-at','stuck_at'],['Drift','drift']] as const).map(([label,key])=>{
+            const values=Object.values(componentScores).map(parts=>parts[key]);
+            const mean=values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null;
+            return <div key={key} className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono"><span className="text-[10px] text-slate-400 uppercase block mb-1">{label}</span><span className="text-xl font-bold text-cyan-300">{mean===null?'—':`${(mean*100).toFixed(1)}%`}</span><span className="text-[11px] text-slate-400 block mt-1">Mean across current sensors</span></div>;
+          })}
         </div>
       </div>
 
@@ -132,23 +117,24 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
               onClick={() => setFilterType('flagged')}
               className={`px-2 py-0.5 rounded ${filterType === 'flagged' ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-400'}`}
             >
-              Flagged (&lt;85%)
+              Warning / fault
             </button>
             <button
               onClick={() => setFilterType('nominal')}
               className={`px-2 py-0.5 rounded ${filterType === 'nominal' ? 'bg-emerald-500 text-white' : 'bg-slate-800 text-slate-400'}`}
             >
-              Nominal (≥85%)
+              Healthy
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredSensors.map((s) => {
-            const composite = sensorScores[s] ?? 1.0;
-            const comps = componentScores[s] ?? { missing: 1, noise: 1, cross_consistency: 1, stuck_at: 1 };
+            const composite = sensorScores[s] ?? 0;
+            const comps = componentScores[s] ?? { missing: 0, noise: 0, cross_consistency: 0, stuck_at: 0, drift: 0, composite: 0 };
             const meta = sensorMetadata[s];
-            const isHealthy = composite >= 0.85;
+            const status = integrity?.sensor_statuses[s] ?? 'FAULT';
+            const isHealthy = status === 'HEALTHY';
 
             return (
               <div
@@ -166,10 +152,10 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
                     className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${
                       isHealthy
                         ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-400'
-                        : 'bg-amber-950/60 border-amber-500/40 text-amber-400'
+                        : status === 'WARNING' ? 'bg-amber-950/60 border-amber-500/40 text-amber-400' : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
                     }`}
                   >
-                    {(composite * 100).toFixed(1)}%
+                    {status} · {(composite * 100).toFixed(1)}%
                   </span>
                 </div>
 
@@ -206,6 +192,7 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
                   <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
                     <div className="bg-cyan-400 h-full rounded-full" style={{ width: `${comps.stuck_at * 100}%` }} />
                   </div>
+                  <div className="flex items-center justify-between pt-1"><span className="text-slate-400">Drift:</span><span className="text-slate-200">{(comps.drift * 100).toFixed(0)}%</span></div><div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div className="bg-cyan-400 h-full rounded-full" style={{ width: `${comps.drift * 100}%` }} /></div>
                 </div>
               </div>
             );
@@ -214,8 +201,8 @@ export const SensorIntegrityPage: React.FC<SensorIntegrityPageProps> = ({
       </div>
 
       <ProgressiveDisclosure
-        title="Formulas for the 4 Sensor Integrity Checks"
-        whatItMeans="Each sensor receives four scores between 0.0 and 1.0. The per-sensor score is the minimum of the four component scores (weakest-link principle). The overall window integrity score S is the average across all 14 sensors."
+        title="Sensor integrity checks"
+        whatItMeans="Each sensor receives five scores between 0.0 and 1.0 for missing data, noise, cross-sensor consistency, stuck-at behavior, and drift. The per-sensor score is the minimum component score (weakest-link principle). The overall window integrity score S is the average across sensors."
         whyCalculated="A single stuck thermocouple or drifted pressure tap can drastically skew recurrent neural networks. By computing the minimum across the 4 checks, even localized transducer degradation is immediately caught."
         maintenanceImplication="If S < τ_l (0.70), maintenance engineers know sensor telemetry is untrustworthy and must be recalibrated or replaced before using AI prognostics."
       />

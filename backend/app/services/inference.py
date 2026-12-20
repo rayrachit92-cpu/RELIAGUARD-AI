@@ -16,6 +16,7 @@ class ModelInferenceService:
         self.sensor_metadata = None
         self.conformal_calib = None
         self.benchmark_metrics = None
+        self.integrity_calibration = None
         
         self.ridge_model = None
         self.lstm_model = None

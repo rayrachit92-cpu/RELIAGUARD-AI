@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FlaskConical, Play, RotateCcw, AlertTriangle, ArrowRight, ShieldAlert, Activity } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { api, AnalysisResponse } from '../services/api';
@@ -19,27 +19,45 @@ export const FaultSimulationLab: React.FC<FaultSimulationLabProps> = ({
   const [modelName, setModelName] = useState('LSTM');
   const [isSimulating, setIsSimulating] = useState(false);
   const [simResult, setSimResult] = useState<any>(null);
+  const [simulationError, setSimulationError] = useState<string | null>(null);
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    requestRef.current++;
+    setIsSimulating(false);
+    setSimResult(null);
+    setSimulationError(null);
+  }, [selectedEngine]);
 
   const handleApplyFault = async () => {
+    const requestId = ++requestRef.current;
+    const requestedEngine = selectedEngine;
     setIsSimulating(true);
+    setSimulationError(null);
     try {
       const res = await api.simulateFault({
-        engine_id: selectedEngine,
+        engine_id: requestedEngine,
         sensor_name: targetSensor,
         fault_type: faultType,
         severity: severity,
         model_name: modelName,
       });
+      if (requestId !== requestRef.current) return;
+      if (res.engine_id !== requestedEngine) throw new Error(`Simulation response engine ${res.engine_id} did not match requested engine ${requestedEngine}`);
       setSimResult(res);
     } catch (e) {
       console.error(e);
+      if (requestId === requestRef.current) setSimulationError('Fault simulation failed. Check the backend response and try again.');
     } finally {
-      setIsSimulating(false);
+      if (requestId === requestRef.current) setIsSimulating(false);
     }
   };
 
   const handleReset = () => {
+    requestRef.current++;
+    setIsSimulating(false);
     setSimResult(null);
+    setSimulationError(null);
   };
 
   // Prepare chart comparison data
@@ -158,6 +176,7 @@ export const FaultSimulationLab: React.FC<FaultSimulationLabProps> = ({
             </button>
           )}
         </div>
+        {simulationError && <p role="alert" className="mt-3 text-sm text-rose-300">{simulationError}</p>}
       </div>
 
       {/* Comparison Results */}
@@ -284,6 +303,12 @@ export const FaultSimulationLab: React.FC<FaultSimulationLabProps> = ({
                 </span>
               </div>
               <div className="flex justify-between">
+                <span className="text-slate-400">Uncertainty change:</span>
+                <span className="font-bold text-slate-200">
+                  {simResult.delta.uncertainty_change > 0 ? '+' : ''}{simResult.delta.uncertainty_change?.toFixed(2)}
+                </span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-slate-400">Decision Transition:</span>
                 <span className="font-bold text-cyan-300">{simResult.delta.gate_transition}</span>
               </div>
@@ -296,7 +321,7 @@ export const FaultSimulationLab: React.FC<FaultSimulationLabProps> = ({
         title="Why Synthetic Fault Injection Is Essential for Research Validation"
         whatItMeans="In aircraft flight operations, sensor faults occur unpredictably over thousands of flight hours. Synthetic fault injection stress-tests whether the reliability gate safely cuts off RUL predictions before corrupted sensor data produces erroneous maintenance decisions."
         whyCalculated="Neural networks trained on clean data lack an inherent abstention mechanism; when fed drifted or stuck inputs, they extrapolate blindly. Gating acts as an empirical safety shutoff."
-        maintenanceImplication="By verifying that high-severity faults trigger an immediate ABSTAIN, airlines are protected from false overhauls and undetected impending failures."
+        maintenanceImplication="Synthetic fault experiments let researchers observe how integrity scores, prediction uncertainty, and the reliability gate respond to controlled signal changes. They do not establish aircraft safety or operational readiness."
       />
     </div>
   );

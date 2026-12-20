@@ -20,6 +20,7 @@ class EngineDataService:
         self.train_df = None
         self.test_df = None
         self.test_ruls = None
+        self.test_rul_by_engine: Dict[int, float] = {}
         self.load_data()
 
     def load_data(self):
@@ -28,9 +29,24 @@ class EngineDataService:
             self.train_df = compute_train_rul(train_df, cap=RUL_CAP)
             self.test_df = test_df
             self.test_ruls = rul_arr
+            # FD001's RUL file is positional: its rows correspond to test engine
+            # trajectories ordered by engine ID. Keep that association explicit
+            # instead of treating an ID as a dataframe/list offset.
+            self.test_rul_by_engine = self.map_test_rul_by_engine(test_df, rul_arr)
             print(f"Loaded {len(train_df)} train records and {len(test_df)} test records.")
         except Exception as e:
             print(f"Error loading C-MAPSS dataset: {e}")
+
+    @staticmethod
+    def map_test_rul_by_engine(test_df: pd.DataFrame, rul_values: np.ndarray) -> Dict[int, float]:
+        rul_values = np.asarray(rul_values).reshape(-1)
+        engine_ids = sorted(int(value) for value in test_df["engine_id"].unique())
+        if len(engine_ids) != len(rul_values):
+            return {}
+        return {
+            engine_id: float(rul_values[index])
+            for index, engine_id in enumerate(engine_ids)
+        }
 
     def get_dataset_info(self) -> Dict[str, Any]:
         return {
@@ -56,8 +72,8 @@ class EngineDataService:
         for engine_id, group in df.groupby("engine_id"):
             max_cycle = int(group["cycle"].max())
             gt_rul = None
-            if split == "test" and self.test_ruls is not None and len(self.test_ruls) >= engine_id:
-                gt_rul = float(self.test_ruls[engine_id - 1])
+            if split == "test":
+                gt_rul = self.test_rul_by_engine.get(int(engine_id))
             elif split == "train":
                 gt_rul = 0.0 # Failed at max_cycle
 
@@ -100,8 +116,8 @@ class EngineDataService:
                 scaled_sensors[s] = [round(float(v), 4) for v in scaled_df[s].tolist()]
 
         gt_rul = None
-        if split == "test" and self.test_ruls is not None and len(self.test_ruls) >= engine_id:
-            gt_rul = float(self.test_ruls[engine_id - 1])
+        if split == "test":
+            gt_rul = self.test_rul_by_engine.get(int(engine_id))
 
         return {
             "engine_id": engine_id,
@@ -148,11 +164,12 @@ class EngineDataService:
             scaled_matrix = raw_matrix
 
         gt_rul = None
-        if split == "test" and self.test_ruls is not None and len(self.test_ruls) >= engine_id:
+        if split == "test":
             # If at the last cycle of the test engine, the ground truth is exact RUL_FD001
             # If earlier cycle, gt_rul = RUL_FD001 + (max_cycle - end_cycle)
-            base_gt = float(self.test_ruls[engine_id - 1])
-            gt_rul = base_gt + (max_cycle - end_cycle)
+            base_gt = self.test_rul_by_engine.get(int(engine_id))
+            if base_gt is not None:
+                gt_rul = base_gt + (max_cycle - end_cycle)
 
         return {
             "engine_id": engine_id,

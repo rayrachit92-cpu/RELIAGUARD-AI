@@ -8,7 +8,7 @@ class PredictRequest(BaseModel):
     apply_gate: bool = Field(default=True, description="Whether to evaluate reliability gate")
     tau_l: float = Field(default=0.70, description="Lower integrity threshold")
     tau_h: float = Field(default=0.85, description="Upper integrity threshold")
-    w_max: float = Field(default=35.0, description="Max interval width")
+    w_max: float = Field(default=58.11, description="95th percentile of clean calibration-window intervals (cycles)")
     r_crit: float = Field(default=15.0, description="Critical RUL threshold")
 
 class CompareRequest(BaseModel):
@@ -16,7 +16,7 @@ class CompareRequest(BaseModel):
     end_cycle: Optional[int] = Field(default=None)
     tau_l: float = Field(default=0.70)
     tau_h: float = Field(default=0.85)
-    w_max: float = Field(default=35.0)
+    w_max: float = Field(default=58.11)
     r_crit: float = Field(default=15.0)
 
 class IntegrityRequest(BaseModel):
@@ -32,7 +32,7 @@ class FaultSimulationRequest(BaseModel):
     model_name: str = Field(default="LSTM")
     tau_l: float = Field(default=0.70)
     tau_h: float = Field(default=0.85)
-    w_max: float = Field(default=35.0)
+    w_max: float = Field(default=58.11)
     r_crit: float = Field(default=15.0)
 
 class GateEvaluationRequest(BaseModel):
@@ -44,5 +44,7 @@ class GateEvaluationRequest(BaseModel):
     uncertainty: Optional[float] = None
     tau_l: float = 0.70
     tau_h: float = 0.85
-    w_max: float = 35.0
+    w_max: float = 58.11
     r_crit: float = 15.0
+    critical_sensor_fault: bool = False
+    warning_sensor_count: int = 0

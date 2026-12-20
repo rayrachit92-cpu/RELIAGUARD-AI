@@ -16,25 +16,31 @@ export const ReliabilityGatePage: React.FC<ReliabilityGatePageProps> = ({
   // Threshold state with research defaults
   const [tauL, setTauL] = useState<number>(0.70);
   const [tauH, setTauH] = useState<number>(0.85);
-  const [wMax, setWMax] = useState<number>(35.0);
+  const [wMax, setWMax] = useState<number>(58.11);
   const [rCrit, setRCrit] = useState<number>(15.0);
 
-  const integrityScore = analysis?.integrity.overall_score ?? 0.942;
-  const predRul = analysis?.prediction.predicted_rul ?? 112.0;
-  const lowerBound = analysis?.prediction.conformal_interval.lower ?? 85.0;
-  const upperBound = analysis?.prediction.conformal_interval.upper ?? 125.0;
-  const intervalWidth = analysis?.prediction.conformal_interval.width ?? 40.0;
-  const uncertainty = analysis?.prediction.uncertainty ?? 4.2;
+  const integrityScore = analysis?.integrity.overall_score ?? 0;
+  const predRul = analysis?.prediction.predicted_rul ?? 0;
+  const lowerBound = analysis?.prediction.conformal_interval.lower ?? 0;
+  const upperBound = analysis?.prediction.conformal_interval.upper ?? 0;
+  const intervalWidth = analysis?.prediction.conformal_interval.width ?? 0;
+  const uncertainty = analysis?.prediction.uncertainty ?? 0;
+  const criticalSensorFault = analysis?.integrity.has_critical_sensor_fault ?? false;
+  const warningSensorCount = analysis?.integrity.warning_sensor_count ?? 0;
 
   // Live evaluation with adjusted thresholds
-  const isAbstain = integrityScore < tauL;
+  const isAbstain = integrityScore < tauL || criticalSensorFault;
   const isInspectIntegrity = integrityScore >= tauL && integrityScore < tauH;
   const isInspectWidth = intervalWidth > wMax;
   const isInspectCritical = lowerBound < rCrit;
-  const isInspect = !isAbstain && (isInspectIntegrity || isInspectWidth || isInspectCritical);
+  const isInspect = !isAbstain && (isInspectIntegrity || warningSensorCount > 0 || isInspectWidth || isInspectCritical);
   const isEstimate = !isAbstain && !isInspect;
 
   const currentDecision = isAbstain ? 'ABSTAIN' : isInspect ? 'INSPECT' : 'ESTIMATE';
+
+  if (!analysis) {
+    return <div className="space-y-4"><p className="text-xs font-semibold uppercase tracking-[.18em] text-cyan-400">Assurance</p><h1 className="text-3xl font-semibold text-white">Reliability assessment</h1><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-8 text-center text-sm text-slate-400">Run an engine assessment to view the gate decision and its actual inputs. Threshold controls become available with a result.</div></div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -42,7 +48,7 @@ export const ReliabilityGatePage: React.FC<ReliabilityGatePageProps> = ({
       <div className="p-4 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-mono font-bold text-slate-100 flex items-center gap-2">
-            RELIABILITY DECISION GATE ARCHITECTURE
+            RELIABILITY ASSESSMENT
             <span className="text-xs px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-500/30">
               CORE CONTRIBUTION
             </span>
@@ -53,7 +59,9 @@ export const ReliabilityGatePage: React.FC<ReliabilityGatePageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-slate-400">Current Output:</span>
+            <span className="text-xs font-mono text-slate-400">Assessment:</span>
+            <span className="rounded-full border border-slate-700 px-2 py-1 text-xs font-mono text-slate-200">{analysis.gate.decision}</span>
+            <span className="text-xs font-mono text-slate-400">Threshold scenario:</span>
           <span
             className={`px-3 py-1 rounded-full text-xs font-mono font-bold border ${
               currentDecision === 'ESTIMATE'
@@ -192,7 +200,7 @@ export const ReliabilityGatePage: React.FC<ReliabilityGatePageProps> = ({
                 onClick={() => {
                   setTauL(0.70);
                   setTauH(0.85);
-                  setWMax(35.0);
+                  setWMax(58.11);
                   setRCrit(15.0);
                 }}
                 className="text-[10px] font-mono text-cyan-400 hover:underline"
@@ -276,10 +284,10 @@ export const ReliabilityGatePage: React.FC<ReliabilityGatePageProps> = ({
       </div>
 
       <ProgressiveDisclosure
-        title="Theoretical Guarantee of the Reliability Gate"
-        whatItMeans="The Reliability Gate acts as an operational firewall. When input sensors are corrupted or out-of-distribution, traditional ML predictors output arbitrary numbers. The gate intercepts compromised telemetry before it reaches flight operations."
-        whyCalculated="In aerospace maintenance, an unflagged late prediction causes catastrophic engine failure, while premature overhaul wastes millions of dollars. The gate balances airworthiness and operational availability."
-        maintenanceImplication="By decoupling sensor health from predictive estimation, technicians get clear diagnostics: replace a faulty sensor when ABSTAIN occurs, rather than mistakenly pulling an engine off wing."
+        title="How the reliability gate is evaluated"
+        whatItMeans="The gate checks the sensor integrity score against the lower and upper thresholds. It also checks prediction interval width and the lower prediction bound against the configured critical horizon."
+        whyCalculated="The checks determine whether the model result is released, presented with an inspection advisory, or withheld. The page shows the backend assessment and allows threshold scenarios for research review."
+        maintenanceImplication="Use the returned reasons and sensor diagnostics to inform engineering review. A gate result is decision support and does not establish operational clearance."
       />
     </div>
   );

@@ -135,10 +135,10 @@ export const RULPredictionPage: React.FC<RULPredictionPageProps> = ({
           label="INTERVAL WIDTH (w)"
           value={interval.width.toFixed(1)}
           unit="Cycles Width"
-          subValue={interval.width <= 35 ? 'PASS (w ≤ 35)' : 'EXCEEDED'}
-          subText="Threshold w_max = 35.0"
+          subValue={interval.width <= 58.11 ? 'PASS (w ≤ 58.11)' : 'EXCEEDED'}
+          subText="Threshold w_max = 58.11 (clean calibration p95)"
           icon={<BarChart2 className="w-4 h-4 text-cyan-400" />}
-          variant={interval.width <= 35 ? 'emerald' : 'amber'}
+          variant={interval.width <= 58.11 ? 'emerald' : 'amber'}
         />
       </div>
 

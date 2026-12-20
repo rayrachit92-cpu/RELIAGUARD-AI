@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { Sidebar, PageId } from './components/Sidebar';
-import { GuidedWorkflowBanner } from './components/GuidedWorkflowBanner';
 import { OverviewDashboard } from './pages/OverviewDashboard';
 import { EngineMonitoring } from './pages/EngineMonitoring';
-import { SensorIntegrityPage } from './pages/SensorIntegrityPage';
-import { RULPredictionPage } from './pages/RULPredictionPage';
 import { ReliabilityGatePage } from './pages/ReliabilityGatePage';
 import { FaultSimulationLab } from './pages/FaultSimulationLab';
-import { LSTMVGRUPage } from './pages/LSTMVGRUPage';
 import { ModelPerformancePage } from './pages/ModelPerformancePage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { ReportsPage } from './pages/ReportsPage';
 import { MethodologyPage } from './pages/MethodologyPage';
 import { AboutPage } from './pages/AboutPage';
+import { MaintenanceRecommendations } from './pages/MaintenanceRecommendations';
+import { AnalysisHistoryPage } from './pages/AnalysisHistoryPage';
 import { api, AnalysisResponse, EngineHistoryResponse } from './services/api';
 
 export const App: React.FC = () => {
@@ -22,23 +18,30 @@ export const App: React.FC = () => {
 
   // Core State
   const [selectedEngine, setSelectedEngine] = useState<number>(1);
-  const [selectedModel, setSelectedModel] = useState<string>('LSTM');
-  const [engineOptions, setEngineOptions] = useState<number[]>(Array.from({ length: 100 }, (_, i) => i + 1));
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  // The saved recurrent checkpoints currently behave like near-constant regressors
+  // on FD001. Ridge is the existing trained baseline with verified engine response.
+  const [selectedModel, setSelectedModel] = useState<string>('Ridge');
+  const [engineOptions, setEngineOptions] = useState<number[]>([]);
 
   // Data State
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [analysisTimestamp, setAnalysisTimestamp] = useState<string | null>(null);
   const [history, setHistory] = useState<EngineHistoryResponse | null>(null);
-  const [backendOnline, setBackendOnline] = useState<boolean>(true);
-  const [modelsLoaded, setModelsLoaded] = useState<boolean>(true);
+  const [backendOnline, setBackendOnline] = useState<boolean>(false);
+  const [modelsLoaded, setModelsLoaded] = useState<boolean>(false);
+  const [datasetLoaded, setDatasetLoaded] = useState<boolean>(false);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const analysisRequestRef = useRef(0);
+  const historyRequestRef = useRef(0);
 
   // Initial Data Fetch
   useEffect(() => {
     api.getHealth()
       .then((h) => {
         setBackendOnline(true);
-        setModelsLoaded(h.models_status?.all_loaded ?? true);
+        setModelsLoaded(h.models_status?.all_loaded ?? false);
+        setDatasetLoaded(Boolean(h.dataset_loaded));
       })
       .catch(() => setBackendOnline(false));
 
@@ -46,46 +49,56 @@ export const App: React.FC = () => {
       .then((engines) => {
         if (engines && engines.length > 0) {
           setEngineOptions(engines.map((e) => e.engine_id));
+          if (!engines.some((e) => e.engine_id === selectedEngine)) setSelectedEngine(engines[0].engine_id);
         }
       })
       .catch((e) => console.error(e));
   }, []);
 
-  // Fetch History & Run Analysis when selectedEngine or selectedModel changes
+  // Load read-only engine telemetry when the selected engine changes.
+  useEffect(() => {
+    setAnalysis(null);
+    setHistory(null);
+    const requestId = ++historyRequestRef.current;
+    api.getEngineHistory(selectedEngine, 'test')
+      .then((result) => {
+        if (requestId === historyRequestRef.current && result.engine_id === selectedEngine) setHistory(result);
+      })
+      .catch((e) => {
+        console.error('Failed to load engine history:', e);
+        if (requestId === historyRequestRef.current) setHistory(null);
+      });
+  }, [selectedEngine]);
+
+  // Run model inference only when the engineer explicitly requests an assessment.
   const runAnalysis = async () => {
+    const requestId = ++analysisRequestRef.current;
+    const requestedEngine = selectedEngine;
+    const requestedModel = selectedModel;
     setIsAnalyzing(true);
+    setAnalysisError(null);
+    setAnalysis(null);
+    setAnalysisTimestamp(null);
     try {
-      const [histData, analData] = await Promise.all([
-        api.getEngineHistory(selectedEngine, 'test'),
-        api.predictRUL({ engine_id: selectedEngine, model_name: selectedModel }),
-      ]);
-      setHistory(histData);
+      const analData = await api.predictRUL({ engine_id: requestedEngine, model_name: requestedModel });
+      if (requestId !== analysisRequestRef.current) return;
+      if (analData.engine_id !== requestedEngine) throw new Error(`Assessment response engine ${analData.engine_id} did not match requested engine ${requestedEngine}`);
       setAnalysis(analData);
       setBackendOnline(true);
+      try {
+        const records = await api.getHistory();
+        if (requestId !== analysisRequestRef.current) return;
+        const latest = Array.isArray(records) ? records.find((record: any) => record.engine_id === requestedEngine && record.cycle === analData.end_cycle && record.model_name === requestedModel) : null;
+        setAnalysisTimestamp(latest?.timestamp ?? null);
+      } catch {
+        if (requestId === analysisRequestRef.current) setAnalysisTimestamp(null);
+      }
     } catch (err) {
+      if (requestId !== analysisRequestRef.current) return;
       console.error('Failed to run engine analysis:', err);
+      setAnalysisError('The engine assessment could not be completed. Check the backend and selected model availability, then try again.');
     } finally {
-      setIsAnalyzing(false);
-    }
-  };
-
-  useEffect(() => {
-    runAnalysis();
-  }, [selectedEngine, selectedModel]);
-
-  const handleStepClick = (step: number) => {
-    setCurrentStep(step);
-    const stepPages: Record<number, PageId> = {
-      1: 'monitoring',
-      2: 'monitoring',
-      3: 'integrity',
-      4: 'prediction',
-      5: 'prediction',
-      6: 'gate',
-      7: 'gate',
-    };
-    if (stepPages[step]) {
-      setCurrentPage(stepPages[step]);
+      if (requestId === analysisRequestRef.current) setIsAnalyzing(false);
     }
   };
 
@@ -94,12 +107,13 @@ export const App: React.FC = () => {
       {/* Top Navbar */}
       <Navbar
         selectedEngine={selectedEngine}
-        onSelectEngine={setSelectedEngine}
+        onSelectEngine={(engineId) => { analysisRequestRef.current++; historyRequestRef.current++; setIsAnalyzing(false); setAnalysisError(null); setSelectedEngine(engineId); setHistory(null); setAnalysis(null); setAnalysisTimestamp(null); }}
         selectedModel={selectedModel}
-        onSelectModel={setSelectedModel}
+        onSelectModel={(model) => { analysisRequestRef.current++; setIsAnalyzing(false); setAnalysisError(null); setSelectedModel(model); setAnalysis(null); setAnalysisTimestamp(null); }}
         engineOptions={engineOptions}
         backendOnline={backendOnline}
         modelsLoaded={modelsLoaded}
+        datasetLoaded={datasetLoaded}
         isAnalyzing={isAnalyzing}
         onRunAnalysis={runAnalysis}
       />
@@ -116,12 +130,6 @@ export const App: React.FC = () => {
 
         {/* Content Area */}
         <main className="flex-1 p-6 max-w-7xl mx-auto w-full overflow-y-auto">
-          {/* Guided Workflow Progression Banner */}
-          <GuidedWorkflowBanner
-            currentStep={currentStep}
-            onStepClick={handleStepClick}
-          />
-
           {/* Dynamic Page Router */}
           {currentPage === 'overview' && (
             <OverviewDashboard
@@ -132,6 +140,8 @@ export const App: React.FC = () => {
               onNavigate={(p) => setCurrentPage(p as PageId)}
               onRunAnalysis={runAnalysis}
               isAnalyzing={isAnalyzing}
+              analysisError={analysisError}
+              analysisTimestamp={analysisTimestamp}
             />
           )}
 
@@ -139,29 +149,14 @@ export const App: React.FC = () => {
             <EngineMonitoring
               history={history}
               selectedEngine={selectedEngine}
-            />
-          )}
-
-          {currentPage === 'integrity' && (
-            <SensorIntegrityPage
               integrity={analysis?.integrity ?? null}
               sensorMetadata={history?.sensor_metadata ?? {}}
-              selectedEngine={selectedEngine}
-              onRunIntegrityCheck={runAnalysis}
-              isChecking={isAnalyzing}
             />
           )}
 
-          {currentPage === 'prediction' && (
-            <RULPredictionPage
-              analysis={analysis}
-              selectedEngine={selectedEngine}
-              selectedModel={selectedModel}
-              onSelectModel={setSelectedModel}
-              onRunAnalysis={runAnalysis}
-              isAnalyzing={isAnalyzing}
-            />
-          )}
+          {currentPage === 'recommendations' && <MaintenanceRecommendations analysis={analysis} selectedEngine={selectedEngine} />}
+
+          {currentPage === 'history' && <AnalysisHistoryPage />}
 
           {currentPage === 'gate' && (
             <ReliabilityGatePage
@@ -177,18 +172,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {currentPage === 'lstm-vs-gru' && (
-            <LSTMVGRUPage
-              analysis={analysis}
-              selectedEngine={selectedEngine}
-            />
-          )}
-
-          {currentPage === 'performance' && <ModelPerformancePage />}
-
-          {currentPage === 'analytics' && <AnalyticsPage />}
-
-          {currentPage === 'reports' && <ReportsPage />}
+          {currentPage === 'validation' && <ModelPerformancePage />}
 
           {currentPage === 'methodology' && <MethodologyPage />}
 

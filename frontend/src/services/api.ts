@@ -48,6 +48,7 @@ export interface ComponentScore {
   noise: number;
   cross_consistency: number;
   stuck_at: number;
+  drift: number;
   composite: number;
 }
 
@@ -55,6 +56,12 @@ export interface IntegrityResult {
   overall_score: number;
   overall_percentage: number;
   sensor_scores: Record<string, number>;
+  sensor_statuses: Record<string, 'HEALTHY' | 'WARNING' | 'FAULT'>;
+  critical_sensor_faults: string[];
+  has_critical_sensor_fault: boolean;
+  healthy_sensor_count: number;
+  warning_sensor_count: number;
+  fault_sensor_count: number;
   component_scores: Record<string, ComponentScore>;
   fault_flags: string[];
   is_healthy: boolean;

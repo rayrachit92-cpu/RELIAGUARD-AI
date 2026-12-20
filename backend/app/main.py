@@ -1,4 +1,5 @@
 import os
+import numpy as np
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database.connection import init_db
 from app.services.engine_service import EngineDataService
 from app.services.inference import ModelInferenceService
+from app.services.sensor_integrity import calibrate_sensor_integrity
+from app.ml.dataset import SELECTED_SENSORS, WINDOW_LEN, scale_features
 from app.api import endpoints
 
 @asynccontextmanager
@@ -20,6 +23,25 @@ async def lifespan(app: FastAPI):
     
     inf_service = ModelInferenceService(artifacts_dir=artifacts_dir)
     eng_service = EngineDataService(data_dir=data_dir, scaler=inf_service.scaler)
+
+    # Calibrate per-sensor noise and drift bands from the existing clean
+    # 20-engine calibration split, using the same training-set scaler.
+    try:
+        calibration_ids = sorted(int(v) for v in eng_service.train_df["engine_id"].unique())[-20:]
+        calibration_windows = []
+        for engine_id in calibration_ids:
+            group = eng_service.train_df[eng_service.train_df["engine_id"] == engine_id].sort_values("cycle")
+            scaled = scale_features(group, inf_service.scaler)[SELECTED_SENSORS].to_numpy(dtype="float32")
+            for end in range(WINDOW_LEN, len(scaled) + 1, 5):
+                calibration_windows.append(scaled[end - WINDOW_LEN:end])
+        inf_service.integrity_calibration = calibrate_sensor_integrity(
+            np.stack(calibration_windows), SELECTED_SENSORS
+        )
+    except Exception as error:
+        # Retain API availability; compute_sensor_integrity has a conservative
+        # fallback for deployments that cannot load the calibration split.
+        inf_service.integrity_calibration = None
+        print(f"Sensor integrity calibration unavailable: {error}")
     
     endpoints.inference_service = inf_service
     endpoints.engine_service = eng_service

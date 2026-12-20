@@ -1,181 +1,20 @@
-import React from 'react';
-import { BarChart3, TrendingUp, HelpCircle, Award, Shield } from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, LineChart, Line } from 'recharts';
-import { ProgressiveDisclosure } from '../components/ProgressiveDisclosure';
-
+import React, { useEffect, useState } from 'react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line } from 'recharts';
+import { api } from '../services/api';
+interface Metric { rmse: number; phm08: number; picp: number; coverage: number; }
+interface Performance { title: string; disclaimer: string; results: { clean_benchmark: Record<string, Metric>; gated_benchmark: Record<string, Metric> }; }
+interface Analytics { risk_coverage_curve: { coverage: number; rmse: number; abstain_rate: number; label: string }[]; }
 export const ModelPerformancePage: React.FC = () => {
-  const modelComparisonData = [
-    { model: 'Ridge Baseline', rmse: 19.45, phm08: 512.30, picp: 0.84, coverage: 1.0 },
-    { model: 'LSTM (Ungated)', rmse: 13.09, phm08: 284.82, picp: 0.89, coverage: 1.0 },
-    { model: 'GRU (Ungated)', rmse: 13.58, phm08: 334.68, picp: 0.92, coverage: 1.0 },
-    { model: 'LSTM + Gate', rmse: 14.52, phm08: 278.06, picp: 0.875, coverage: 0.80 },
-    { model: 'GRU + Gate', rmse: 15.12, phm08: 330.09, picp: 0.90, coverage: 0.80 },
-  ];
-
-  const riskCoverageCurve = [
-    { coverage: 100, rmse: 13.09, abstainRate: 0, label: 'Ungated (τ_l=0.0)' },
-    { coverage: 94, rmse: 13.62, abstainRate: 6, label: 'τ_l=0.60' },
-    { coverage: 88, rmse: 14.10, abstainRate: 12, label: 'τ_l=0.65' },
-    { coverage: 80, rmse: 14.52, abstainRate: 20, label: 'Optimal Gate (τ_l=0.70)' },
-    { coverage: 68, rmse: 15.80, abstainRate: 32, label: 'Conservative (τ_l=0.80)' },
-  ];
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="p-4 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-mono font-bold text-slate-100 flex items-center gap-2">
-            RESEARCH MODEL PERFORMANCE & BENCHMARKS
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Standard prognostics metrics across 100 test engines of NASA C-MAPSS FD001.
-          </p>
-        </div>
-
-        <span className="text-xs font-mono px-3 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-500/30 text-cyan-400">
-          Peer-Reviewed Metrics
-        </span>
-      </div>
-
-      {/* Main Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* RMSE Comparison Bar Chart */}
-        <div className="p-5 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 shadow-panel backdrop-blur-md">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-mono font-semibold text-slate-200">
-              ROOT MEAN SQUARED ERROR (RMSE) — LOWER IS BETTER
-            </h2>
-            <span className="text-[10px] font-mono text-cyan-400">Cycles</span>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={modelComparisonData}>
-                <XAxis dataKey="model" stroke="#64748b" fontSize={10} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={[0, 25]} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#090f1d',
-                    borderColor: '#1e293b',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontFamily: 'monospace',
-                  }}
-                />
-                <Bar dataKey="rmse" fill="#00f2fe" radius={[4, 4, 0, 0]} name="RMSE (Cycles)" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-[11px] font-mono text-slate-400 mt-2">
-            LSTM achieves the lowest raw prediction error (13.09 cycles), outperforming Ridge baseline (19.45) by 32.7%.
-          </p>
-        </div>
-
-        {/* PHM08 Asymmetric Score Chart */}
-        <div className="p-5 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 shadow-panel backdrop-blur-md">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-mono font-semibold text-slate-200">
-              ASYMMETRIC PHM 2008 PROGNOSTICS SCORE — LOWER IS BETTER
-            </h2>
-            <span className="text-[10px] font-mono text-cyan-400">Penalty</span>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={modelComparisonData}>
-                <XAxis dataKey="model" stroke="#64748b" fontSize={10} tickLine={false} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={[0, 600]} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#090f1d',
-                    borderColor: '#1e293b',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    fontFamily: 'monospace',
-                  }}
-                />
-                <Bar dataKey="phm08" fill="#38bdf8" radius={[4, 4, 0, 0]} name="PHM08 Score" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-[11px] font-mono text-slate-400 mt-2">
-            The reliability gate drops the PHM08 score of LSTM from 284.82 down to 278.06 by pruning catastrophic late over-predictions.
-          </p>
-        </div>
-      </div>
-
-      {/* Risk-Coverage Tradeoff Curve */}
-      <div className="p-5 rounded-2xl bg-aerospace-900/80 border border-slate-800/80 shadow-panel backdrop-blur-md">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h2 className="text-sm font-mono font-semibold text-slate-200">
-              RISK-COVERAGE TRADEOFF CURVE (VARYING INTEGRITY THRESHOLD τ_l)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Illustrates the Pareto frontier between prediction coverage (operational availability) and error gating.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2 py-1 rounded border border-emerald-500/30">
-            Optimal Point: 80% Coverage at τ_l = 0.70
-          </span>
-        </div>
-
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={riskCoverageCurve}>
-              <XAxis dataKey="coverage" stroke="#64748b" fontSize={11} tickLine={false} unit="%" />
-              <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={[12, 18]} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#090f1d',
-                  borderColor: '#1e293b',
-                  borderRadius: '8px',
-                  fontSize: '11px',
-                  fontFamily: 'monospace',
-                }}
-              />
-              <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
-              <Line type="monotone" dataKey="rmse" stroke="#00f2fe" strokeWidth={3} dot={{ r: 4 }} name="RMSE on Released Predictions" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Research Metric Definitions Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-          <span className="font-bold text-cyan-400 block mb-1">RMSE</span>
-          <p className="text-slate-400 text-[11px] font-sans">
-            Standard quadratic loss measuring average magnitude of RUL prediction error across cycles.
-          </p>
-        </div>
-        <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-          <span className="font-bold text-cyan-400 block mb-1">PHM08 Score</span>
-          <p className="text-slate-400 text-[11px] font-sans">
-            Asymmetric exponential loss that penalizes positive errors (late predictions) more than early ones.
-          </p>
-        </div>
-        <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-          <span className="font-bold text-cyan-400 block mb-1">PICP</span>
-          <p className="text-slate-400 text-[11px] font-sans">
-            Prediction Interval Coverage Probability: proportion of actual RULs bounded by conformal intervals.
-          </p>
-        </div>
-        <div className="p-3.5 rounded-xl bg-aerospace-900/80 border border-slate-800 text-xs font-mono">
-          <span className="font-bold text-cyan-400 block mb-1">Coverage Rate</span>
-          <p className="text-slate-400 text-[11px] font-sans">
-            Fraction of observation windows where RUL is released rather than withheld under ABSTAIN.
-          </p>
-        </div>
-      </div>
-
-      <ProgressiveDisclosure
-        title="Why Does PHM08 Matter More Than RMSE in Aviation?"
-        whatItMeans="In turbofan maintenance, predicting that an engine has 30 cycles left when it actually has only 5 cycles left is catastrophic (in-flight engine shutdown). Predicting that it has 10 cycles left when it has 30 is merely an early service visit."
-        whyCalculated="The PHM 2008 competition evaluation metric weights late predictions exponentially heavier than early ones."
-        maintenanceImplication="By pruning risky high-uncertainty windows, the reliability gate specifically prevents dangerous late over-estimates."
-      />
-    </div>
-  );
+ const [performance,setPerformance]=useState<Performance|null>(null); const [analytics,setAnalytics]=useState<Analytics|null>(null); const [error,setError]=useState('');
+ useEffect(()=>{Promise.all([api.getPerformance(),api.getAnalytics()]).then(([p,a])=>{setPerformance(p);setAnalytics(a);}).catch(()=>setError('Model validation results could not be loaded from the backend.'));},[]);
+ const clean=performance?.results?.clean_benchmark; const gated=performance?.results?.gated_benchmark;
+ const rows = clean ? Object.entries(clean).map(([model,m])=>({model,rmse:m.rmse,phm08:m.phm08,picp:m.picp*100,coverage:m.coverage*100})) : [];
+ return <div className="space-y-6"><header><p className="text-xs font-semibold uppercase tracking-[.18em] text-cyan-400">Assurance / Model validation</p><h1 className="mt-2 text-3xl font-semibold text-white">Model validation</h1><p className="mt-2 text-sm text-slate-400">Fleet benchmark metrics and risk versus coverage behavior.</p></header>
+ {error&&<p className="rounded-lg border border-rose-800 bg-rose-950/20 p-4 text-sm text-rose-200">{error}</p>}
+ {performance&&<><section className="rounded-xl border border-cyan-900/70 bg-cyan-950/20 p-4"><p className="text-sm font-medium text-cyan-100">Predefined benchmark results</p><p className="mt-1 text-xs leading-5 text-slate-400">{performance.disclaimer} These figures are aggregate benchmark results supplied by the backend, not measurements from the selected engine.</p></section>
+ <section className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h2 className="mb-4 font-semibold text-white">Model comparison · clean benchmark</h2><table className="w-full min-w-[600px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr>{['Model','RMSE ↓','PHM08 ↓','PICP','Coverage'].map(h=><th key={h} className="px-3 py-2">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-800">{rows.map(r=><tr key={r.model} className="text-slate-300"><td className="px-3 py-3 font-medium text-white">{r.model}</td><td className="px-3 py-3">{r.rmse.toFixed(2)}</td><td className="px-3 py-3">{r.phm08.toFixed(2)}</td><td className="px-3 py-3">{r.picp.toFixed(1)}%</td><td className="px-3 py-3">{r.coverage.toFixed(0)}%</td></tr>)}</tbody></table></section>
+ <section className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h2 className="mb-4 font-semibold text-white">Research performance · gated benchmark</h2><table className="w-full min-w-[600px] text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr>{['Model','RMSE ↓','PHM08 ↓','PICP','Coverage'].map(h=><th key={h} className="px-3 py-2">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-800">{Object.entries(gated ?? {}).map(([model,m])=><tr key={model} className="text-slate-300"><td className="px-3 py-3 font-medium text-white">{model.replace('_Gate',' + gate')}</td><td className="px-3 py-3">{m.rmse.toFixed(2)}</td><td className="px-3 py-3">{m.phm08.toFixed(2)}</td><td className="px-3 py-3">{(m.picp*100).toFixed(1)}%</td><td className="px-3 py-3">{(m.coverage*100).toFixed(0)}%</td></tr>)}</tbody></table></section>
+ </>}
+ {analytics&&<section className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h2 className="font-semibold text-white">Risk and coverage tradeoff</h2><p className="mt-1 text-xs text-slate-500">Predefined research curve returned by the analytics endpoint; it is not recalculated from the selected engine. Coverage is the fraction of predictions released.</p><div className="mt-4 h-72"><ResponsiveContainer width="100%" height="100%"><LineChart data={analytics.risk_coverage_curve}><XAxis dataKey="coverage" stroke="#64748b" tickFormatter={v=>`${Math.round(v*100)}%`}/><YAxis yAxisId="left" stroke="#64748b"/><YAxis yAxisId="right" orientation="right" stroke="#f59e0b"/><Tooltip contentStyle={{background:'#0a1422',borderColor:'#334155'}}/><Line yAxisId="left" dataKey="rmse" stroke="#22d3ee" name="RMSE"/><Line yAxisId="right" dataKey="abstain_rate" stroke="#f59e0b" name="Abstain rate"/></LineChart></ResponsiveContainer></div></section>}
+ </div>;
 };

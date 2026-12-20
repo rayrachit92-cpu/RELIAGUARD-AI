@@ -1,0 +1,14 @@
+import React from 'react';
+import { AnalysisResponse } from '../services/api';
+interface Props { analysis: AnalysisResponse | null; selectedEngine: number; }
+export const MaintenanceRecommendations: React.FC<Props> = ({ analysis, selectedEngine }) => {
+  const gate = analysis?.gate;
+  const decision = gate?.decision;
+  return <div className="space-y-6"><header><p className="text-xs font-semibold uppercase tracking-[.18em] text-cyan-400">Operations / Recommendations</p><h1 className="mt-2 text-3xl font-semibold text-white">Maintenance recommendations</h1><p className="mt-2 text-sm text-slate-400">Decision support for Engine {selectedEngine}. Review evidence with the responsible maintenance engineer.</p></header>
+    {!gate ? <div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-8 text-center text-sm text-slate-400">Run an engine assessment to see recommendations based on the reliability gate.</div> : <>
+      <section className={`rounded-xl border p-6 ${decision === 'ESTIMATE' ? 'border-emerald-800 bg-emerald-950/20' : decision === 'INSPECT' ? 'border-amber-800 bg-amber-950/20' : 'border-rose-800 bg-rose-950/20'}`}><p className="text-xs uppercase tracking-wide text-slate-400">Current decision</p><h2 className="mt-2 text-2xl font-bold text-white">{decision}</h2><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">{gate.action_recommendation}</p></section>
+      <section className="grid gap-4 lg:grid-cols-2"><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h3 className="font-semibold text-slate-100">Assessment evidence</h3><ul className="mt-3 space-y-2">{gate.reasons.map((reason, i) => <li key={i} className="text-sm leading-5 text-slate-400">• {reason}</li>)}</ul></div><div className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h3 className="font-semibold text-slate-100">Prediction details</h3>{decision === 'ABSTAIN' ? <p className="mt-3 text-sm text-rose-200">RUL withheld. No operational estimate is displayed for this result.</p> : <><p className="mt-3 text-sm text-slate-400">Released RUL: <strong className="text-white">{gate.rul_released?.toFixed(1)} cycles</strong></p>{gate.prediction_interval_released && <p className="mt-2 text-sm text-slate-400">Interval: <strong className="text-white">{gate.prediction_interval_released.lower?.toFixed(1)}–{gate.prediction_interval_released.upper?.toFixed(1)} cycles</strong> (width {gate.prediction_interval_released.width?.toFixed(1)})</p>}</>}</div></section>
+      {decision !== 'ESTIMATE' && <section className="rounded-xl border border-slate-800 bg-[#0d1a2a] p-5"><h3 className="font-semibold text-slate-100">Engineer review</h3><p className="mt-2 text-sm leading-6 text-slate-400">Use the triggered conditions above to guide verification of sensor data and the assessment inputs. This platform does not schedule or perform physical maintenance.</p></section>}
+    </>}
+  </div>;
+};

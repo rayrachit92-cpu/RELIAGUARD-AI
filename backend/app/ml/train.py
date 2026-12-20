@@ -188,7 +188,7 @@ def train_and_export():
         "thresholds": {
             "tau_l": 0.70,
             "tau_h": 0.85,
-            "w_max": 35.0,
+            "w_max": 58.11,
             "r_crit": 15.0
         }
     }

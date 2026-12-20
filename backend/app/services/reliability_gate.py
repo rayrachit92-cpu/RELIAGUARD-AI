@@ -1,4 +1,5 @@
 from typing import Dict, Any, Optional
+import math
 
 def evaluate_reliability_gate(
     integrity_score: float,
@@ -9,8 +10,10 @@ def evaluate_reliability_gate(
     uncertainty: Optional[float],
     tau_l: float = 0.70,
     tau_h: float = 0.85,
-    w_max: float = 35.0,
-    r_crit: float = 15.0
+    w_max: float = 58.11,
+    r_crit: float = 15.0,
+    critical_sensor_fault: bool = False,
+    warning_sensor_count: int = 0,
 ) -> Dict[str, Any]:
     """
     Core Research Contribution: Reliability Decision Gate.
@@ -19,14 +22,24 @@ def evaluate_reliability_gate(
     reasons = []
     triggered_conditions = []
 
-    # 1. ABSTAIN check
-    if integrity_score < tau_l:
+    try:
+        invalid_prediction = any(value is None or not math.isfinite(float(value)) for value in (predicted_rul, lower_bound, upper_bound, interval_width, uncertainty))
+    except (TypeError, ValueError, OverflowError):
+        invalid_prediction = True
+
+    # 1. ABSTAIN on a critically damaged sensor, invalid model output, or
+    # engine-level integrity below the established lower threshold.
+    if integrity_score < tau_l or critical_sensor_fault or invalid_prediction:
         decision = "ABSTAIN"
-        reasons.append(
-            f"Sensor integrity score S ({integrity_score * 100:.1f}%) is critically degraded below safety threshold τ_l ({tau_l * 100:.1f}%)."
-        )
-        reasons.append("Sensor signals are compromised; releasing an operational RUL estimate poses severe aviation safety risk.")
-        triggered_conditions.append("S < tau_l")
+        if integrity_score < tau_l:
+            reasons.append(f"Engine integrity score S ({integrity_score * 100:.1f}%) is below lower threshold τ_l ({tau_l * 100:.1f}%).")
+            triggered_conditions.append("S < tau_l")
+        if critical_sensor_fault:
+            reasons.append("At least one sensor has a critical integrity fault; the engine input window is not eligible for RUL release.")
+            triggered_conditions.append("critical_sensor_fault")
+        if invalid_prediction:
+            reasons.append("The prediction or uncertainty interval is missing or invalid; no RUL can be safely released.")
+            triggered_conditions.append("invalid_prediction")
         
         # In ABSTAIN, never release an ordinary operational RUL
         return {
@@ -40,7 +53,7 @@ def evaluate_reliability_gate(
             "thresholds": {"tau_l": tau_l, "tau_h": tau_h, "w_max": w_max, "r_crit": r_crit},
             "reasons": reasons,
             "triggered_conditions": triggered_conditions,
-            "action_recommendation": "DO NOT OPERATE ON RUL. Ground turbine for telemetry hardware diagnosis and sensor recalibration."
+            "action_recommendation": "Do not use an RUL estimate from this window. Verify the flagged sensor data, then reassess."
         }
 
     # 2. INSPECT checks
@@ -50,6 +63,10 @@ def evaluate_reliability_gate(
             f"Marginal sensor integrity S ({integrity_score * 100:.1f}%) is below upper nominal threshold τ_h ({tau_h * 100:.1f}%)."
         )
         triggered_conditions.append("S < tau_h")
+
+    if warning_sensor_count > 0:
+        inspect_triggers.append(f"{warning_sensor_count} sensor(s) are in WARNING status based on clean-data calibration bands.")
+        triggered_conditions.append("warning_sensor_present")
 
     if interval_width is not None and interval_width > w_max:
         inspect_triggers.append(
@@ -82,7 +99,7 @@ def evaluate_reliability_gate(
             "thresholds": {"tau_l": tau_l, "tau_h": tau_h, "w_max": w_max, "r_crit": r_crit},
             "reasons": reasons,
             "triggered_conditions": triggered_conditions,
-            "action_recommendation": "Schedule physical borescope inspection of compressor/turbine stages and verify sensor calibration."
+            "action_recommendation": "Review the triggered sensor and uncertainty conditions; verify the relevant telemetry before relying on the estimate."
         }
 
     # 3. ESTIMATE

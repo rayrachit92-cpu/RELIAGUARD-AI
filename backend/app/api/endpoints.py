@@ -128,7 +128,8 @@ def calculate_integrity(
         window=win["scaled_matrix"],
         sensor_names=SELECTED_SENSORS,
         scaler=inf.scaler,
-        correlation_matrix=inf.correlation_matrix
+        correlation_matrix=inf.correlation_matrix,
+        calibration=inf.integrity_calibration,
     )
     return {
         "engine_id": req.engine_id,
@@ -153,7 +154,8 @@ def predict_rul(
         window=win["scaled_matrix"],
         sensor_names=SELECTED_SENSORS,
         scaler=inf.scaler,
-        correlation_matrix=inf.correlation_matrix
+        correlation_matrix=inf.correlation_matrix,
+        calibration=inf.integrity_calibration,
     )
     s_score = integrity_res["overall_score"]
 
@@ -184,7 +186,9 @@ def predict_rul(
         tau_l=req.tau_l,
         tau_h=req.tau_h,
         w_max=req.w_max,
-        r_crit=req.r_crit
+        r_crit=req.r_crit,
+        critical_sensor_fault=integrity_res["has_critical_sensor_fault"],
+        warning_sensor_count=integrity_res["warning_sensor_count"],
     )
 
     # 4. Save to Database
@@ -235,7 +239,8 @@ def compare_models(
         window=win["scaled_matrix"],
         sensor_names=SELECTED_SENSORS,
         scaler=inf.scaler,
-        correlation_matrix=inf.correlation_matrix
+        correlation_matrix=inf.correlation_matrix,
+        calibration=inf.integrity_calibration,
     )
     s_score = integrity_res["overall_score"]
 
@@ -255,7 +260,9 @@ def compare_models(
                 tau_l=req.tau_l,
                 tau_h=req.tau_h,
                 w_max=req.w_max,
-                r_crit=req.r_crit
+                r_crit=req.r_crit,
+                critical_sensor_fault=integrity_res["has_critical_sensor_fault"],
+                warning_sensor_count=integrity_res["warning_sensor_count"],
             )
             results[m] = {
                 "prediction": pred_res,
@@ -290,7 +297,8 @@ def simulate_fault(
 
     # 1. Baseline Clean Evaluation
     clean_integrity = compute_sensor_integrity(
-        win["scaled_matrix"], SELECTED_SENSORS, inf.scaler, inf.correlation_matrix
+        win["scaled_matrix"], SELECTED_SENSORS, inf.scaler, inf.correlation_matrix,
+        calibration=inf.integrity_calibration,
     )
     clean_pred = inf.predict_window(win["scaled_matrix"], model_name=req.model_name, n_mc_passes=30)
     clean_gate = evaluate_reliability_gate(
@@ -303,7 +311,9 @@ def simulate_fault(
         tau_l=req.tau_l,
         tau_h=req.tau_h,
         w_max=req.w_max,
-        r_crit=req.r_crit
+        r_crit=req.r_crit,
+        critical_sensor_fault=clean_integrity["has_critical_sensor_fault"],
+        warning_sensor_count=clean_integrity["warning_sensor_count"],
     )
 
     # 2. Inject Fault
@@ -319,7 +329,8 @@ def simulate_fault(
 
     # 3. Corrupted Evaluation
     corrupt_integrity = compute_sensor_integrity(
-        corrupted_matrix, SELECTED_SENSORS, inf.scaler, inf.correlation_matrix
+        corrupted_matrix, SELECTED_SENSORS, inf.scaler, inf.correlation_matrix,
+        calibration=inf.integrity_calibration,
     )
     corrupt_pred = inf.predict_window(corrupted_matrix, model_name=req.model_name, n_mc_passes=30)
     corrupt_gate = evaluate_reliability_gate(
@@ -332,7 +343,9 @@ def simulate_fault(
         tau_l=req.tau_l,
         tau_h=req.tau_h,
         w_max=req.w_max,
-        r_crit=req.r_crit
+        r_crit=req.r_crit,
+        critical_sensor_fault=corrupt_integrity["has_critical_sensor_fault"],
+        warning_sensor_count=corrupt_integrity["warning_sensor_count"],
     )
 
     return {
@@ -374,7 +387,9 @@ def evaluate_gate(req: GateEvaluationRequest):
         tau_l=req.tau_l,
         tau_h=req.tau_h,
         w_max=req.w_max,
-        r_crit=req.r_crit
+        r_crit=req.r_crit,
+        critical_sensor_fault=req.critical_sensor_fault,
+        warning_sensor_count=req.warning_sensor_count,
     )
 
 @router.get("/performance")
@@ -418,7 +433,10 @@ def get_analytics(
     for eng in test_engines:
         win = ens.get_window_data(engine_id=eng["engine_id"])
         if "error" not in win:
-            s_res = compute_sensor_integrity(win["scaled_matrix"], SELECTED_SENSORS, inf.scaler, inf.correlation_matrix)
+            s_res = compute_sensor_integrity(
+                win["scaled_matrix"], SELECTED_SENSORS, inf.scaler, inf.correlation_matrix,
+                calibration=inf.integrity_calibration,
+            )
             score = s_res["overall_score"]
             pred_res = inf.predict_window(win["scaled_matrix"], model_name="LSTM", n_mc_passes=10)
             
@@ -428,7 +446,9 @@ def get_analytics(
                 lower_bound=pred_res.get("conformal_interval", {}).get("lower"),
                 upper_bound=pred_res.get("conformal_interval", {}).get("upper"),
                 interval_width=pred_res.get("conformal_interval", {}).get("width"),
-                uncertainty=pred_res.get("uncertainty")
+                uncertainty=pred_res.get("uncertainty"),
+                critical_sensor_fault=s_res["has_critical_sensor_fault"],
+                warning_sensor_count=s_res["warning_sensor_count"],
             )
             decisions[gate["decision"]] += 1
 
